@@ -5,7 +5,7 @@ const crypto = require("crypto");
 const sha256 = (text) => crypto.createHash("sha256").update(text).digest("hex");
 
 async function main() {
-  const CONTRACT_ADDRESS = require("fs").readFileSync("deployed-address.txt", "utf8").trim();
+  const CONTRACT_ADDRESS = require("../config/contractInfo.json").address;
   const contract = await hre.ethers.getContractAt("SmartVehicleKey", CONTRACT_ADDRESS);
 
   const VIN = "SVK1234567890ABCD";
@@ -19,8 +19,9 @@ async function main() {
   }
 
   // ---------- 1. Access log (NFC tap) ----------
-  const logCount = await contract.getAccessLogCount();
-  const prevLogHash = logCount > 0n ? (await contract.accessLogs(logCount - 1n)).logHash : GENESIS;
+  // ethers v5 returns uint256 as BigNumber, so convert with .toNumber()
+  const logCount = (await contract.getAccessLogCount()).toNumber();
+  const prevLogHash = logCount > 0 ? (await contract.accessLogs(logCount - 1)).logHash : GENESIS;
 
   const state = "IGNITION_OFF";
   const time = new Date().toISOString();
@@ -31,7 +32,7 @@ async function main() {
   await tx1.wait();
   console.log("✅ access log mined");
 
-  const logIndex = (await contract.getAccessLogCount()) - 1n;
+  const logIndex = (await contract.getAccessLogCount()).toNumber() - 1;
   const log = await contract.accessLogs(logIndex);
   console.log("📄 accessLogs[" + logIndex + "]:", {
     vin: log.vin,
@@ -47,11 +48,11 @@ async function main() {
   console.log("🔐 isHashStored:", await contract.isHashStored(logHash));
 
   // ---------- 2. Odometer proof-of-history ----------
-  const odoCount = await contract.getOdometerCount();
-  const prevOdoHash = odoCount > 0n ? (await contract.odometerRecords(odoCount - 1n)).odoHash : GENESIS;
-  const lastMeters = await contract.lastOdometerMeters(VIN);
-  const meters = lastMeters === 0n ? 12500059n : lastMeters + 100n; // km x 1000
-  const odometerKm = Number(meters) / 1000; // e.g. 12500.059
+  const odoCount = (await contract.getOdometerCount()).toNumber();
+  const prevOdoHash = odoCount > 0 ? (await contract.odometerRecords(odoCount - 1)).odoHash : GENESIS;
+  const lastMeters = (await contract.lastOdometerMeters(VIN)).toNumber();
+  const meters = lastMeters === 0 ? 12500059 : lastMeters + 100; // km x 1000
+  const odometerKm = meters / 1000; // e.g. 12500.059
 
   const odoTime = new Date().toISOString();
   const odoHash = sha256([VIN, odometerKm, odoTime, prevOdoHash].join("|"));
@@ -61,8 +62,8 @@ async function main() {
   await tx2.wait();
   console.log("✅ odometer mined");
 
-  const odo = await contract.odometerRecords((await contract.getOdometerCount()) - 1n);
-  console.log("📏 odometer:", Number(odo.odometerMeters) / 1000, "km, hash:", odo.odoHash);
+  const odo = await contract.odometerRecords((await contract.getOdometerCount()).toNumber() - 1);
+  console.log("📏 odometer:", odo.odometerMeters.toNumber() / 1000, "km, hash:", odo.odoHash);
 
   // ---------- 3. Chain verification ----------
   const [accessValid] = await contract.verifyAccessChain(VIN);
@@ -76,7 +77,7 @@ async function main() {
 
   try {
     const rollbackHash = sha256("rollback-test-" + Date.now());
-    await contract.storeOdometer(VIN, meters - 5000n, odoHash, rollbackHash);
+    await contract.storeOdometer(VIN, meters - 5000, odoHash, rollbackHash);
     console.log("❌ rollback was accepted (unexpected)");
   } catch (e) {
     console.log("✅ odometer rollback rejected by the contract");
