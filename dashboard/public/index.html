@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#03045E">
+  <meta name="description" content="Connected vehicle cockpit and blockchain key-security dashboard for Smart Vehicle Key IoT telemetry, NFC key access logs, and odometer proof-of-history.">
+  <title>Smart Vehicle Key | Lagoon Cockpit &amp; Ledger Dashboard</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2303045E'/%3E%3Crect x='4' y='24' width='24' height='4' rx='2' fill='%2300B4D8'/%3E%3Ctext x='16' y='19' text-anchor='middle' font-family='Segoe UI,Arial,sans-serif' font-weight='700' font-size='11' fill='%23FFFFFF'%3ESVK%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <div class="page-wrap">
+    <div class="cockpit-shell">
+      <header class="topbar">
+        <nav class="top-nav" aria-label="Dashboard views">
+          <a href="#cockpit" class="nav-pill" data-nav="cockpit" aria-current="true">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M2.5 7.2 8 2.5l5.5 4.7V13.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V7.2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+            </svg>
+            <span>Dashboard</span>
+          </a>
+          <a href="#col-left" class="nav-link" data-nav="col-left">Location &amp; Motion</a>
+          <a href="#col-right" class="nav-link" data-nav="col-right">Vehicle &amp; Tires</a>
+          <a href="#inspector" class="nav-link" data-nav="inspector">Ledger &amp; Logs</a>
+        </nav>
+
+        <div class="search-box" role="search">
+          <label for="global-search" class="sr-only">Search key UID, hash, state, or alert</label>
+          <svg class="search-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <circle cx="7" cy="7" r="4.8" stroke="currentColor" stroke-width="1.6"/>
+            <path d="m10.7 10.7 3.1 3.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+          <input id="global-search" type="search" placeholder="Search key UID, hash, or alert..." autocomplete="off">
+          <span id="search-count" class="search-count" hidden></span>
+          <button type="button" id="clear-search" class="icon-btn" hidden aria-label="Clear search filter">Clear</button>
+        </div>
+
+        <div class="top-right">
+          <button type="button" id="theme-toggle" class="theme-switch" aria-pressed="false" aria-label="Switch to Night Lagoon dark theme">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            </svg>
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M13.2 9.8A5.5 5.5 0 0 1 6.2 2.8a5.5 5.5 0 1 0 7 7Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+            </svg>
+            <span class="theme-label" id="theme-label">Day</span>
+          </button>
+
+          <div class="vin-chip">
+            <span class="vin-tag">VIN</span>
+            <code id="vin">SVK1234567890ABCD</code>
+          </div>
+        </div>
+      </header>
+
+      <main id="main" class="main-stack">
+        <div class="system-banner" id="system-banner" role="status" aria-live="polite">
+          <p class="banner-title" id="banner-title">Connecting to live vehicle stream...</p>
+          <p class="banner-detail" id="banner-detail">Waiting for initial state from the local dashboard server.</p>
+        </div>
+
+        <!-- 3-Column Cockpit Grid -->
+        <div id="cockpit" class="cockpit-grid">
+
+          <!-- LEFT COLUMN: Location & Motion -->
+          <div id="col-left" class="col-left">
+            <section class="card loc-card" aria-labelledby="h-loc">
+              <div class="card-head">
+                <h2 id="h-loc">Location <span id="loc-live" class="live-word" data-state="waiting">waiting</span></h2>
+                <div class="head-actions">
+                  <button type="button" id="copy-coords" class="pill-btn" disabled>Copy Coords</button>
+                  <a id="maps-link-top" class="pill-btn" href="#col-left" hidden target="_blank" rel="noopener noreferrer">Open Maps</a>
+                </div>
+              </div>
+
+              <div class="map-stage">
+                <span class="map-float float-left">Satellites: <strong id="sats">--</strong></span>
+                <span class="map-float float-right">Heading: <strong id="heading">--</strong></span>
+                <svg id="map" class="map-svg" width="440" height="220" viewBox="0 0 440 220" role="img" aria-label="Live GPS route trail"></svg>
+                <div class="map-overlay">
+                  <div class="map-overlay-text">
+                    <p class="coord-main" id="coord-line">Waiting for first GNSS fix...</p>
+                    <p class="coord-sub" id="coord-meta">Run node sensor.js to stream coordinates</p>
+                  </div>
+                  <a id="maps-link" class="dark-pill-btn" href="#col-left" hidden target="_blank" rel="noopener noreferrer">Open Maps</a>
+                  <button type="button" id="jump-ledger-btn" class="dark-pill-btn" data-jump-tab="chain-odo">View Odometer</button>
+                </div>
+              </div>
+            </section>
+
+            <section class="card motion-card" aria-labelledby="h-motion">
+              <div class="card-head">
+                <div>
+                  <h2 id="h-motion">Motion</h2>
+                  <p class="inline-sub" id="imu-mode">Standard 0.4 g parked guard</p>
+                </div>
+                <span class="badge" id="imu-chip" data-tone="ok">Steady</span>
+              </div>
+
+              <div class="motion-hero">
+                <div class="medallion" aria-hidden="true">
+                  <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+                    <path d="M3 16h4l3-7 4 12 3-8 3 3h5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+                <div class="motion-nums">
+                  <p class="giant-num"><span id="g">1.00</span> <small>g</small></p>
+                  <p class="sub-stat">Chassis pitch tilt: <strong id="tilt">0.0°</strong></p>
+                </div>
+              </div>
+
+              <div class="capsule-meter" aria-label="Impact force relative to 4.0 g crash threshold">
+                <span class="cap-label">0.0 g</span>
+                <div class="cap-track">
+                  <div class="cap-fill" id="g-bar" data-alert="false" style="width: 25%"></div>
+                </div>
+                <span class="cap-label">4.0 g crash</span>
+              </div>
+
+              <div class="spark-wrap">
+                <svg id="spark-g" class="spark-mini" width="380" height="56" viewBox="0 0 380 56" preserveAspectRatio="none" role="img" aria-label="Impact and vibration force over the last 90 seconds"></svg>
+              </div>
+            </section>
+          </div>
+
+          <!-- CENTER COLUMN: NFC Smart Key, 2x3 Quick Tiles, Security Guard -->
+          <div class="col-center">
+            <section class="card key-card" aria-labelledby="h-key">
+              <div class="key-top">
+                <div class="key-emblem" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                    <circle cx="8.5" cy="12" r="3.5" stroke="currentColor" stroke-width="2"/>
+                    <path d="M12 12h8M17 12v3M20 12v2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                  </svg>
+                </div>
+                <div class="key-meta">
+                  <h2 id="h-key">NFC Smart Key</h2>
+                  <p id="latest-uid" class="mono-strong">No tap recorded yet</p>
+                  <p id="latest-tap-sub" class="muted-xs">Waiting for parked NFC tap</p>
+                </div>
+                <span class="badge" id="tap-chip" data-tone="neutral">Standby</span>
+              </div>
+
+              <div class="chain-progress" aria-label="Latest key tap verification status">
+                <div class="chain-step" id="step-hash" data-done="false">
+                  <span class="step-dot" aria-hidden="true"></span>
+                  <span>SHA-256 Hash</span>
+                </div>
+                <div class="chain-line" aria-hidden="true"></div>
+                <div class="chain-step" id="step-anchor" data-done="false">
+                  <span class="step-dot" aria-hidden="true"></span>
+                  <span>On-Chain Anchor</span>
+                </div>
+              </div>
+
+              <div class="key-actions">
+                <button type="button" id="copy-latest-hash" class="pill-btn" disabled>Copy Hash</button>
+                <button type="button" class="pill-btn" data-jump-tab="taps">All Taps</button>
+              </div>
+            </section>
+
+            <section class="card tiles-card" aria-label="Quick data views">
+              <div class="tiles-grid">
+                <button type="button" class="quick-tile" data-jump-tab="taps" data-active="true" aria-controls="inspector">
+                  <span class="tile-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                      <circle cx="7" cy="10" r="3" stroke="currentColor" stroke-width="1.7"/>
+                      <path d="M10 10h7M15 10v2.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+                    </svg>
+                  </span>
+                  <span class="tile-label">Key Taps</span>
+                  <strong class="tile-val" id="qt-taps">0 taps</strong>
+                </button>
+
+                <button type="button" class="quick-tile" data-jump-tab="odometer" data-active="false" aria-controls="inspector">
+                  <span class="tile-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                      <path d="M4 14a6.5 6.5 0 1 1 12 0" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+                      <path d="M10 11l3-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+                    </svg>
+                  </span>
+                  <span class="tile-label">Odometer</span>
+                  <strong class="tile-val" id="qt-odo">-- km</strong>
+                </button>
+
+                <button type="button" class="quick-tile" data-jump-tab="alerts" data-active="false" aria-controls="inspector">
+                  <span class="tile-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                      <path d="M10 2.5 16 5v4.5c0 3.7-2.5 6.8-6 8-3.5-1.2-6-4.3-6-8V5l6-2.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+                    </svg>
+                  </span>
+                  <span class="tile-label">Alerts</span>
+                  <strong class="tile-val" id="qt-alerts">0 active</strong>
+                </button>
+
+                <button type="button" class="quick-tile" data-jump-tab="chain-access" data-active="false" aria-controls="inspector">
+                  <span class="tile-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                      <path d="M8.5 11.5 11.5 8.5M7 9l-1.5 1.5a2.5 2.5 0 0 0 3.5 3.5L10.5 12.5M13 11l1.5-1.5a2.5 2.5 0 0 0-3.5-3.5L9.5 7.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+                    </svg>
+                  </span>
+                  <span class="tile-label">Access Chain</span>
+                  <strong class="tile-val" id="qt-achain">Connecting</strong>
+                </button>
+
+                <button type="button" class="quick-tile" data-jump-tab="chain-odo" data-active="false" aria-controls="inspector">
+                  <span class="tile-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                      <rect x="4" y="4" width="12" height="12" rx="2.5" stroke="currentColor" stroke-width="1.7"/>
+                      <path d="m7.5 10 1.8 1.8 3.4-3.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </span>
+                  <span class="tile-label">Odo Chain</span>
+                  <strong class="tile-val" id="qt-ochain">Connecting</strong>
+                </button>
+
+                <button type="button" class="quick-tile" data-jump-tab="contract" data-active="false" aria-controls="inspector">
+                  <span class="tile-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                      <path d="M10 3 16 6.2v7.6L10 17l-6-3.2V6.2L10 3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+                      <path d="M4 6.2 10 9.4l6-3.2M10 9.4V17" stroke="currentColor" stroke-width="1.7"/>
+                    </svg>
+                  </span>
+                  <span class="tile-label">Smart Contract</span>
+                  <strong class="tile-val" id="qt-block">Offline</strong>
+                </button>
+              </div>
+            </section>
+
+            <section class="card guard-card" id="guard-card" data-tone="ok" aria-labelledby="h-guard">
+              <div class="guard-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                  <path d="M10 3.2 16.8 15.5H3.2L10 3.2Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                  <path d="M10 8v3.6M10 13.7h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <div class="guard-text">
+                <h2 id="h-guard">Security Guard</h2>
+                <p id="guard-sub" class="muted-xs">No active tamper or towing alerts</p>
+              </div>
+              <button type="button" class="pill-btn" data-jump-tab="alerts" id="guard-btn">Review</button>
+            </section>
+          </div>
+
+          <!-- RIGHT COLUMN: Status Strip + Vehicle Silhouette, TPMS, Speedometer & Mode Bar -->
+          <div id="col-right" class="col-right">
+            <section class="card status-strip-card" aria-label="Live stream status">
+              <div class="strip-item">
+                <span class="strip-label">Sensors</span>
+                <strong class="strip-val" id="strip-feed">Waiting</strong>
+              </div>
+              <div class="strip-item">
+                <span class="strip-label">Updated</span>
+                <strong class="strip-val" id="strip-time">--:--:--</strong>
+              </div>
+              <div class="strip-item">
+                <span class="strip-label">Ledger</span>
+                <strong class="strip-val" id="strip-ledger">Connecting</strong>
+              </div>
+            </section>
+
+            <section class="card vehicle-card" aria-labelledby="h-vehicle">
+              <h2 id="h-vehicle" class="sr-only">Vehicle Status, Tire Pressures, and Speedometer</h2>
+
+              <div class="veh-pills">
+                <span class="veh-pill">Odometer: <strong id="veh-odo">-- km</strong></span>
+                <span class="veh-pill" id="veh-tpms-pill" data-tone="neutral">Tires: <strong id="veh-tires">Waiting</strong></span>
+              </div>
+
+              <div class="vehicle-stage">
+                <div class="vehicle-halo" aria-hidden="true"></div>
+                <svg id="car-svg" class="car-svg" width="190" height="300" viewBox="0 0 190 300" role="img" aria-label="Top-down vehicle view with four-wheel tire pressure status" data-ign="off">
+                  <defs>
+                    <linearGradient id="car-shell" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#ffffff"/>
+                      <stop offset="55%" stop-color="#e7f5fb"/>
+                      <stop offset="100%" stop-color="#caf0f8"/>
+                    </linearGradient>
+                  </defs>
+                  <!-- Four tires -->
+                  <rect id="svg-tire-FL" class="svg-tire" data-level="none" x="26" y="54" width="18" height="48" rx="6"/>
+                  <rect id="svg-tire-FR" class="svg-tire" data-level="none" x="146" y="54" width="18" height="48" rx="6"/>
+                  <rect id="svg-tire-RL" class="svg-tire" data-level="none" x="26" y="196" width="18" height="48" rx="6"/>
+                  <rect id="svg-tire-RR" class="svg-tire" data-level="none" x="146" y="196" width="18" height="48" rx="6"/>
+                  <!-- Chassis body -->
+                  <path class="car-body" d="M95 16c28 0 48 18 51 52l3 164c0 34-21 52-54 52s-54-18-54-52l3-164c3-34 23-52 51-52Z"/>
+                  <!-- Side mirrors -->
+                  <path class="car-mirror" d="M41 96c-7 0-11 4-11 9s4 7 11 7M149 96c7 0 11 4 11 9s-4 7-11 7"/>
+                  <!-- Windshield, sunroof, rear glass -->
+                  <path class="car-glass" d="M58 84c3-16 17-24 37-24s34 8 37 24l-7 34H65l-7-34Z"/>
+                  <rect class="car-roof" x="65" y="124" width="60" height="72" rx="10"/>
+                  <path class="car-glass" d="M66 204h58l6 28c-4 14-16 21-35 21s-31-7-35-21l6-28Z"/>
+                  <!-- Headlights -->
+                  <rect class="car-light" x="57" y="26" width="22" height="5" rx="2.5"/>
+                  <rect class="car-light" x="111" y="26" width="22" height="5" rx="2.5"/>
+                </svg>
+
+                <div class="tpms-chips">
+                  <div class="tpms-chip pos-fl" id="chip-FL" data-level="none">
+                    <span class="tpms-pos">FL</span>
+                    <strong id="tl-FL">--</strong>
+                    <small>psi</small>
+                  </div>
+                  <div class="tpms-chip pos-fr" id="chip-FR" data-level="none">
+                    <span class="tpms-pos">FR</span>
+                    <strong id="tl-FR">--</strong>
+                    <small>psi</small>
+                  </div>
+                  <div class="tpms-chip pos-rl" id="chip-RL" data-level="none">
+                    <span class="tpms-pos">RL</span>
+                    <strong id="tl-RL">--</strong>
+                    <small>psi</small>
+                  </div>
+                  <div class="tpms-chip pos-rr" id="chip-RR" data-level="none">
+                    <span class="tpms-pos">RR</span>
+                    <strong id="tl-RR">--</strong>
+                    <small>psi</small>
+                  </div>
+                </div>
+              </div>
+
+              <div class="gauge-wrap">
+                <svg id="speed-gauge" class="speed-gauge" width="240" height="140" viewBox="0 0 240 140" role="img" aria-label="Vehicle speedometer"></svg>
+                <div class="gauge-readout">
+                  <p class="gauge-speed"><span id="speed">0</span></p>
+                  <p class="gauge-unit">km/h</p>
+                </div>
+              </div>
+
+              <ul class="mode-bar" aria-label="Current vehicle operating mode">
+                <li class="mode-item" id="mode-PARK" data-active="true">PARK</li>
+                <li class="mode-item" id="mode-DRIVE" data-active="false">DRIVE</li>
+                <li class="mode-item" id="mode-TOW" data-active="false">TOW</li>
+                <li class="mode-item" id="mode-ARMED" data-active="false">ARMED</li>
+              </ul>
+            </section>
+          </div>
+        </div>
+
+        <!-- Full-Width Telemetry & Blockchain Inspector -->
+        <section id="inspector" class="card inspector-card" aria-labelledby="h-inspector">
+          <div class="inspector-top">
+            <div>
+              <h2 id="h-inspector">Telemetry &amp; Blockchain Inspector</h2>
+              <p class="inline-sub" id="inspector-sub">Live MQTT records and verified SmartVehicleKey.sol state</p>
+            </div>
+          </div>
+
+          <div class="tab-bar" role="tablist" aria-label="Inspector sections">
+            <button type="button" role="tab" class="tab-btn" id="tab-taps" aria-selected="true" aria-controls="panel-taps" data-tab="taps">
+              NFC Key Taps (<span id="tc-taps">0</span>)
+            </button>
+            <button type="button" role="tab" class="tab-btn" id="tab-odometer" aria-selected="false" aria-controls="panel-odometer" data-tab="odometer" tabindex="-1">
+              Odometer Stream (<span id="tc-odo">0</span>)
+            </button>
+            <button type="button" role="tab" class="tab-btn" id="tab-alerts" aria-selected="false" aria-controls="panel-alerts" data-tab="alerts" tabindex="-1">
+              Security Alerts (<span id="tc-alerts">0</span>)
+            </button>
+            <button type="button" role="tab" class="tab-btn" id="tab-chain-access" aria-selected="false" aria-controls="panel-chain-access" data-tab="chain-access" tabindex="-1">
+              On-Chain Access Logs (<span id="tc-caccess">0</span>)
+            </button>
+            <button type="button" role="tab" class="tab-btn" id="tab-chain-odo" aria-selected="false" aria-controls="panel-chain-odo" data-tab="chain-odo" tabindex="-1">
+              On-Chain Odometer (<span id="tc-codo">0</span>)
+            </button>
+            <button type="button" role="tab" class="tab-btn" id="tab-contract" aria-selected="false" aria-controls="panel-contract" data-tab="contract" tabindex="-1">
+              Contract Diagnostics
+            </button>
+          </div>
+
+          <!-- Tab Panel 1: NFC Key Taps -->
+          <div id="panel-taps" role="tabpanel" aria-labelledby="tab-taps" class="tab-panel">
+            <div class="panel-toolbar">
+              <p class="muted-xs" id="tap-summary">No key taps recorded yet</p>
+              <div class="filter-group" role="group" aria-label="Filter NFC key taps">
+                <button type="button" class="filter-btn" data-tap-filter="all" aria-pressed="true">All</button>
+                <button type="button" class="filter-btn" data-tap-filter="granted" aria-pressed="false">Granted</button>
+                <button type="button" class="filter-btn" data-tap-filter="denied" aria-pressed="false">Denied</button>
+              </div>
+            </div>
+            <ul class="record-grid" id="tap-list" aria-label="NFC key tap events"></ul>
+          </div>
+
+          <!-- Tab Panel 2: Odometer Checkpoints -->
+          <div id="panel-odometer" role="tabpanel" aria-labelledby="tab-odometer" class="tab-panel" hidden>
+            <div class="panel-toolbar">
+              <p class="muted-xs" id="odo-summary">Waiting for 10-second SHA-256 odometer checkpoints</p>
+              <span class="badge" id="odo-chip" data-tone="neutral">Waiting</span>
+            </div>
+            <ul class="record-grid" id="odo-list" aria-label="Recent odometer checkpoints"></ul>
+          </div>
+
+          <!-- Tab Panel 3: Security & Safety Alerts -->
+          <div id="panel-alerts" role="tabpanel" aria-labelledby="tab-alerts" class="tab-panel" hidden>
+            <div class="panel-toolbar">
+              <p class="muted-xs" id="alert-summary">All systems clear</p>
+              <div class="filter-group" role="group" aria-label="Filter security alerts">
+                <button type="button" class="filter-btn" data-alert-filter="all" aria-pressed="true">All</button>
+                <button type="button" class="filter-btn" data-alert-filter="danger" aria-pressed="false">Critical</button>
+              </div>
+            </div>
+            <ul class="record-grid" id="alert-list" aria-live="polite"></ul>
+          </div>
+
+          <!-- Tab Panel 4: On-Chain Access Logs -->
+          <div id="panel-chain-access" role="tabpanel" aria-labelledby="tab-chain-access" class="tab-panel" hidden>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Record #</th>
+                    <th scope="col">Block Time</th>
+                    <th scope="col">NFC Key UID</th>
+                    <th scope="col">Vehicle State</th>
+                    <th scope="col">Authorization</th>
+                    <th scope="col">Stored SHA-256 Hash</th>
+                  </tr>
+                </thead>
+                <tbody id="t-access"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Tab Panel 5: On-Chain Odometer -->
+          <div id="panel-chain-odo" role="tabpanel" aria-labelledby="tab-chain-odo" class="tab-panel" hidden>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Record #</th>
+                    <th scope="col">Block Time</th>
+                    <th scope="col">VIN</th>
+                    <th scope="col">Recorded Distance</th>
+                    <th scope="col">Stored SHA-256 Hash</th>
+                  </tr>
+                </thead>
+                <tbody id="t-odo"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Tab Panel 6: Contract Diagnostics -->
+          <div id="panel-contract" role="tabpanel" aria-labelledby="tab-contract" class="tab-panel" hidden>
+            <div class="ledger-alert" id="ledger-notice" hidden></div>
+            <dl class="diag-grid">
+              <div>
+                <dt>Chain ID</dt>
+                <dd id="l-chain">--</dd>
+              </div>
+              <div>
+                <dt>Block Height</dt>
+                <dd id="l-block">--</dd>
+              </div>
+              <div class="diag-wide">
+                <dt>Smart Contract Address</dt>
+                <dd class="contract-row">
+                  <code id="l-addr">Not connected</code>
+                  <button type="button" class="copy-btn" id="copy-contract" hidden aria-label="Copy full smart contract address">Copy Address</button>
+                </dd>
+              </div>
+              <div>
+                <dt>Access Chain Integrity</dt>
+                <dd id="l-access-ok">--</dd>
+              </div>
+              <div>
+                <dt>Odometer Chain Integrity</dt>
+                <dd id="l-odo-ok">--</dd>
+              </div>
+              <div>
+                <dt>On-Chain Access Count</dt>
+                <dd id="l-access">0</dd>
+              </div>
+              <div>
+                <dt>On-Chain Odometer Count</dt>
+                <dd id="l-odo">0</dd>
+              </div>
+              <div class="diag-wide">
+                <dt>MQTT Telemetry Topic</dt>
+                <dd><code>smart-vehicle-key-demo/vehicle-001/#</code></dd>
+              </div>
+            </dl>
+          </div>
+        </section>
+      </main>
+
+      <footer class="foot">
+        <p>Read-only observer cockpit. <code>processor.js</code> writes verified records to <code>SmartVehicleKey.sol</code>; this page inspects MQTT telemetry and on-chain state.</p>
+      </footer>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
